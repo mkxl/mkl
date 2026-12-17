@@ -87,8 +87,8 @@ fn read_input(file: Option<&Utf8Path>) -> Result<(Option<String>, String), Anyho
     }
 }
 
-fn parse_with_diagnostics(source_name: Option<&str>, source: &str) -> Result<mkl::Value, AnyhowError> {
-    match mkl::parse_str(source) {
+fn parse_with_diagnostics(source_name: Option<&str>, source: &str) -> Result<serde_mkl::Value, AnyhowError> {
+    match serde_mkl::parse_str(source) {
         Ok(value) => value.ok(),
         Err(error) => error.render_with_source(source_name, source).anyhow_msg_error().err(),
     }
@@ -134,7 +134,7 @@ fn run_check(args: &Check) -> Result<(), AnyhowError> {
 fn run_fmt(args: &Fmt) -> Result<(), AnyhowError> {
     let (source_name, source) = read_input(args.file.as_deref())?;
     let value = parse_with_diagnostics(source_name.as_deref(), source.as_str())?;
-    let formatted = mkl::format_value(value.ref_immut());
+    let formatted = serde_mkl::format_value(value.ref_immut());
 
     if args.check {
         let normalized = source.replace("\r\n", "\n");
