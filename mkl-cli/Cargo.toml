@@ -1,0 +1,25 @@
+[package]
+name = "mkl-cli"
+version.workspace = true
+edition.workspace = true
+description = "CLI parser, validator, and formatter for the MKL configuration language."
+readme = "../README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities", "config"]
+
+[[bin]]
+name = "mkl"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.100"
+camino = { version = "1.2.2", features = ["serde1"] }
+clap = { version = "4.5.56", features = ["derive"] }
+mkl = { workspace = true }
+mkutils = { version = "0.1.203", features = ["serde"] }
+serde_json = { version = "1.0.145", features = ["preserve_order"] }
+
+[lints]
+workspace = true

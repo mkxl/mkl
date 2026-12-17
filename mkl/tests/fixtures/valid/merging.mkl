@@ -1,0 +1,19 @@
+# Dotted + dotted
+db.host: "localhost"
+db.port: 5432
+
+# Dotted + block map
+db:
+  name: "app"
+  pool:
+    min: 2
+
+# Block map + deeper dotted path
+db.pool.max: 16
+
+# Flow map merging
+inline: { a.x: 1, a.y: 2, a: { z: 3 } }
+
+# Quoted segment merging
+headers."Content-Type".primary: "application/json"
+headers."Content-Type".charset: "utf-8"

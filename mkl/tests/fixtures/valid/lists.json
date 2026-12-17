@@ -1,0 +1,23 @@
+{
+  "empty_list": [],
+  "inline_list": [1, 2, 3],
+  "multiline_flow_list": ["a", "b", "c"],
+  "block_scalars": ["prod", -1, true, null],
+  "nested_inline_list": [[1, 2], [3, 4]],
+  "nested_newline_list": [["x", "y"], "z"],
+  "maps_with_nested_blocks": [
+    {
+      "match": {
+        "path": "/api"
+      },
+      "backend": {
+        "port": 3000
+      }
+    },
+    {
+      "a.b": 1,
+      "c": 2
+    },
+    "just-a-string"
+  ]
+}

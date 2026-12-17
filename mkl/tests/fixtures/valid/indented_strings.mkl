@@ -1,0 +1,27 @@
+basic: ''
+  line 1
+  line 2
+''
+nested:
+  script: ''
+    if true; then
+      echo "hi"
+    fi
+  ''
+blank_lines: ''
+  first
+
+  third
+''
+no_trailing_nl: ''
+  alpha
+  beta''
+single_line: ''hello world''
+empty: ''''
+escapes: ''
+  double-tick: '''
+  single-tick: ''\'
+  backslash: ''\\
+  tab:''\tnewline:''\n
+''
+ends_with_quote: ''it's fine''\'''
