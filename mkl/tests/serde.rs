@@ -3,7 +3,7 @@ use mkl::{
     parse_str, to_string, to_value, to_vec, to_writer,
 };
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, io::Cursor};
+use std::{borrow::Cow, collections::BTreeMap, io::Cursor};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 struct AppConfig {
@@ -131,6 +131,47 @@ fn flatten_and_borrowed_from_value_ref() {
             host: "0.0.0.0",
         }
     );
+}
+
+#[test]
+fn zero_copy_borrowed_deserialization_from_str_and_slice() {
+    #[derive(Debug, Deserialize, PartialEq)]
+    struct CowHolder<'a> {
+        #[serde(borrow)]
+        plain: Cow<'a, str>,
+        #[serde(borrow)]
+        escaped: Cow<'a, str>,
+    }
+
+    let input = "name: \"mkutils\"\r\nhost: ''127.0.0.1''\r\n";
+
+    let from_text: BorrowedConfig<'_> = from_str(input).unwrap();
+    assert_eq!(
+        from_text,
+        BorrowedConfig {
+            name: "mkutils",
+            host: "127.0.0.1",
+        }
+    );
+
+    let from_bytes: BorrowedConfig<'_> = from_slice(input.as_bytes()).unwrap();
+    assert_eq!(from_bytes, from_text);
+
+    // Borrowed map keys and values across dotted paths
+    let map_input = "labels.env: \"prod\"\nlabels.tier: \"edge\"\n";
+    let parsed: BTreeMap<&str, BTreeMap<&str, &str>> = from_str(map_input).unwrap();
+    assert_eq!(parsed["labels"]["env"], "prod");
+    assert_eq!(parsed["labels"]["tier"], "edge");
+
+    // Cow<'_, str> borrows unescaped strings and allocates only for escaped/multiline strings
+    let cow_input = "plain: \"borrowed\"\nescaped: \"line1\\nline2\"\n";
+    let holder: CowHolder<'_> = from_str(cow_input).unwrap();
+    assert!(matches!(holder.plain, Cow::Borrowed("borrowed")));
+    assert!(matches!(holder.escaped, Cow::Owned(ref s) if s == "line1\nline2"));
+
+    // Plain &'a str rejects strings that require unescaping
+    let err = from_str::<BorrowedConfig<'_>>("name: \"has\\nescape\"\nhost: \"ok\"\n").unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Serde);
 }
 
 #[test]

@@ -1,35 +1,84 @@
 use crate::{
     error::{Error, Span},
     lexer::{Token, TokenKind, tokenize},
-    value::{Map, Value},
+    value::{Map, Number, Value},
 };
+use indexmap::IndexMap;
+use std::borrow::Cow;
 
-pub fn parse_str(input: &str) -> Result<Value, Error> {
+pub type ParsedMap<'de> = IndexMap<Cow<'de, str>, ParsedValue<'de>>;
+
+/// Internal zero-copy parsed representation borrowing unescaped keys and strings from the input.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ParsedValue<'de> {
+    Null,
+    Bool(bool),
+    Number(Number),
+    String(Cow<'de, str>),
+    List(Vec<Self>),
+    Map(ParsedMap<'de>),
+}
+
+impl<'de> ParsedValue<'de> {
+    fn empty_map() -> Self {
+        Self::Map(ParsedMap::new())
+    }
+
+    const fn as_map_mut(&mut self) -> Option<&mut ParsedMap<'de>> {
+        match self {
+            Self::Map(map) => Some(map),
+            _ => None,
+        }
+    }
+
+    pub fn into_owned(self) -> Value {
+        match self {
+            Self::Null => Value::Null,
+            Self::Bool(value) => Value::Bool(value),
+            Self::Number(number) => Value::Number(number),
+            Self::String(string) => Value::String(string.into_owned()),
+            Self::List(list) => Value::List(list.into_iter().map(Self::into_owned).collect()),
+            Self::Map(map) => {
+                let mut owned = Map::with_capacity(map.len());
+                for (key, value) in map {
+                    owned.insert(key.into_owned(), value.into_owned());
+                }
+                Value::Map(owned)
+            }
+        }
+    }
+}
+
+pub fn parse_borrowed(input: &str) -> Result<ParsedValue<'_>, Error> {
     let tokens = tokenize(input)?;
     let mut parser = Parser::new(tokens);
 
     parser.parse_document()
 }
 
-struct Parser {
-    tokens: Vec<Token>,
+pub fn parse_str(input: &str) -> Result<Value, Error> {
+    Ok(parse_borrowed(input)?.into_owned())
+}
+
+struct Parser<'de> {
+    tokens: Vec<Token<'de>>,
     idx: usize,
 }
 
-impl Parser {
-    const fn new(tokens: Vec<Token>) -> Self {
+impl<'de> Parser<'de> {
+    const fn new(tokens: Vec<Token<'de>>) -> Self {
         Self { tokens, idx: 0 }
     }
 
-    fn peek(&self) -> &Token {
+    fn peek(&self) -> &Token<'de> {
         &self.tokens[self.idx]
     }
 
-    fn peek_at(&self, offset: usize) -> Option<&Token> {
+    fn peek_at(&self, offset: usize) -> Option<&Token<'de>> {
         self.tokens.get(self.idx + offset)
     }
 
-    fn bump(&mut self) -> &Token {
+    fn bump(&mut self) -> &Token<'de> {
         let token = &self.tokens[self.idx];
 
         if self.idx + 1 < self.tokens.len() {
@@ -56,11 +105,11 @@ impl Parser {
         }
     }
 
-    fn parse_document(&mut self) -> Result<Value, Error> {
+    fn parse_document(&mut self) -> Result<ParsedValue<'de>, Error> {
         self.skip_newlines();
 
         if matches!(self.peek().kind, TokenKind::Eof) {
-            return Ok(Value::empty_map());
+            return Ok(ParsedValue::empty_map());
         }
 
         let first = self.peek();
@@ -75,11 +124,11 @@ impl Parser {
             return Err(Error::parse(self.peek().span, "unexpected token at top level"));
         }
 
-        Ok(Value::Map(map))
+        Ok(ParsedValue::Map(map))
     }
 
-    fn parse_block_map(&mut self, expected_col: usize) -> Result<Map, Error> {
-        let mut map = Map::new();
+    fn parse_block_map(&mut self, expected_col: usize) -> Result<ParsedMap<'de>, Error> {
+        let mut map = ParsedMap::new();
 
         loop {
             self.skip_newlines();
@@ -104,13 +153,13 @@ impl Parser {
             self.expect_colon()?;
             let value = self.parse_block_value(expected_col)?;
 
-            insert_path(&mut map, &path, value, path_span)?;
+            insert_path(&mut map, path, value, path_span)?;
         }
 
         Ok(map)
     }
 
-    fn parse_block_value(&mut self, parent_col: usize) -> Result<Value, Error> {
+    fn parse_block_value(&mut self, parent_col: usize) -> Result<ParsedValue<'de>, Error> {
         match self.peek().kind {
             TokenKind::Eof => Err(Error::parse(
                 self.peek().span,
@@ -130,9 +179,9 @@ impl Parser {
 
                 let child_col = next.span.start.col;
                 if matches!(next.kind, TokenKind::Dash) {
-                    Ok(Value::List(self.parse_block_list(child_col)?))
+                    Ok(ParsedValue::List(self.parse_block_list(child_col)?))
                 } else {
-                    Ok(Value::Map(self.parse_block_map(child_col)?))
+                    Ok(ParsedValue::Map(self.parse_block_map(child_col)?))
                 }
             }
             _ => {
@@ -143,7 +192,7 @@ impl Parser {
         }
     }
 
-    fn parse_block_list(&mut self, expected_col: usize) -> Result<Vec<Value>, Error> {
+    fn parse_block_list(&mut self, expected_col: usize) -> Result<Vec<ParsedValue<'de>>, Error> {
         let mut items = Vec::new();
 
         loop {
@@ -177,7 +226,7 @@ impl Parser {
         Ok(items)
     }
 
-    fn parse_list_item(&mut self, dash_col: usize, dash_span: Span) -> Result<Value, Error> {
+    fn parse_list_item(&mut self, dash_col: usize, dash_span: Span) -> Result<ParsedValue<'de>, Error> {
         match self.peek().kind {
             TokenKind::Eof => Err(Error::parse(dash_span, "expected value after '-'")),
             TokenKind::Newline => {
@@ -190,9 +239,9 @@ impl Parser {
 
                 let child_col = next.span.start.col;
                 if matches!(next.kind, TokenKind::Dash) {
-                    Ok(Value::List(self.parse_block_list(child_col)?))
+                    Ok(ParsedValue::List(self.parse_block_list(child_col)?))
                 } else if self.starts_key_path_entry() {
-                    Ok(Value::Map(self.parse_block_map(child_col)?))
+                    Ok(ParsedValue::Map(self.parse_block_map(child_col)?))
                 } else {
                     let value = self.parse_flow_value()?;
                     self.expect_line_end()?;
@@ -201,12 +250,12 @@ impl Parser {
             }
             TokenKind::Dash => {
                 let child_col = self.peek().span.start.col;
-                Ok(Value::List(self.parse_block_list(child_col)?))
+                Ok(ParsedValue::List(self.parse_block_list(child_col)?))
             }
             _ => {
                 if self.starts_key_path_entry() {
                     let item_col = self.peek().span.start.col;
-                    Ok(Value::Map(self.parse_block_map(item_col)?))
+                    Ok(ParsedValue::Map(self.parse_block_map(item_col)?))
                 } else {
                     let value = self.parse_flow_value()?;
                     self.expect_line_end()?;
@@ -241,7 +290,7 @@ impl Parser {
         matches!(self.peek_at(offset).map(|tok| &tok.kind), Some(TokenKind::Colon))
     }
 
-    fn parse_key_path(&mut self) -> Result<(Vec<String>, Span), Error> {
+    fn parse_key_path(&mut self) -> Result<(Vec<Cow<'de, str>>, Span), Error> {
         let (first_key, mut last_span) = self.parse_key_segment()?;
         let start_span = last_span;
         let mut segments = vec![first_key];
@@ -272,7 +321,7 @@ impl Parser {
         Ok((segments, start_span.merge(last_span)))
     }
 
-    fn parse_key_segment(&mut self) -> Result<(String, Span), Error> {
+    fn parse_key_segment(&mut self) -> Result<(Cow<'de, str>, Span), Error> {
         let tok = self.peek();
         let span = tok.span;
 
@@ -300,26 +349,26 @@ impl Parser {
         }
     }
 
-    fn parse_flow_value(&mut self) -> Result<Value, Error> {
+    fn parse_flow_value(&mut self) -> Result<ParsedValue<'de>, Error> {
         let tok = self.peek();
         let span = tok.span;
 
         match &tok.kind {
             TokenKind::String(string) | TokenKind::IndentedString(string) => {
-                let value = Value::String(string.clone());
+                let value = ParsedValue::String(string.clone());
                 self.bump();
                 Ok(value)
             }
             TokenKind::Number(number) => {
-                let value = Value::Number(*number);
+                let value = ParsedValue::Number(*number);
                 self.bump();
                 Ok(value)
             }
             TokenKind::Ident(ident) => {
-                let value = match ident.as_str() {
-                    "true" => Value::Bool(true),
-                    "false" => Value::Bool(false),
-                    "null" => Value::Null,
+                let value = match ident.as_ref() {
+                    "true" => ParsedValue::Bool(true),
+                    "false" => ParsedValue::Bool(false),
+                    "null" => ParsedValue::Null,
                     other => {
                         return Err(Error::parse(
                             span,
@@ -330,16 +379,16 @@ impl Parser {
                 self.bump();
                 Ok(value)
             }
-            TokenKind::LBrace => Ok(Value::Map(self.parse_flow_map()?)),
-            TokenKind::LBracket => Ok(Value::List(self.parse_flow_list()?)),
+            TokenKind::LBrace => Ok(ParsedValue::Map(self.parse_flow_map()?)),
+            TokenKind::LBracket => Ok(ParsedValue::List(self.parse_flow_list()?)),
             TokenKind::Dash => Err(Error::parse(span, "block list '-' is not allowed in flow context")),
             _ => Err(Error::parse(span, "expected value")),
         }
     }
 
-    fn parse_flow_map(&mut self) -> Result<Map, Error> {
+    fn parse_flow_map(&mut self) -> Result<ParsedMap<'de>, Error> {
         let open_span = self.bump().span; // '{'
-        let mut map = Map::new();
+        let mut map = ParsedMap::new();
 
         self.skip_newlines();
 
@@ -360,7 +409,7 @@ impl Parser {
             self.skip_newlines();
             let value = self.parse_flow_value()?;
 
-            insert_path(&mut map, &path, value, path_span)?;
+            insert_path(&mut map, path, value, path_span)?;
 
             match self.peek().kind {
                 TokenKind::RBrace => {
@@ -389,7 +438,7 @@ impl Parser {
         Ok(map)
     }
 
-    fn parse_flow_list(&mut self) -> Result<Vec<Value>, Error> {
+    fn parse_flow_list(&mut self) -> Result<Vec<ParsedValue<'de>>, Error> {
         let open_span = self.bump().span; // '['
         let mut items = Vec::new();
 
@@ -438,18 +487,23 @@ impl Parser {
     }
 }
 
-fn insert_path(root: &mut Map, segments: &[String], value: Value, span: Span) -> Result<(), Error> {
-    let Some((leaf, parents)) = segments.split_last() else {
+fn insert_path<'de>(
+    root: &mut ParsedMap<'de>,
+    mut segments: Vec<Cow<'de, str>>,
+    value: ParsedValue<'de>,
+    span: Span,
+) -> Result<(), Error> {
+    let Some(leaf) = segments.pop() else {
         return Ok(());
     };
 
     let mut current = root;
     let mut prefix = String::new();
 
-    for segment in parents {
-        append_path_segment(&mut prefix, segment);
+    for segment in segments {
+        append_path_segment(&mut prefix, segment.as_ref());
 
-        let entry = current.entry(segment.clone()).or_insert_with(Value::empty_map);
+        let entry = current.entry(segment).or_insert_with(ParsedValue::empty_map);
         let Some(child_map) = entry.as_map_mut() else {
             return Err(Error::merge(
                 span,
@@ -459,26 +513,32 @@ fn insert_path(root: &mut Map, segments: &[String], value: Value, span: Span) ->
         current = child_map;
     }
 
-    append_path_segment(&mut prefix, leaf);
-    merge_entry(current, leaf.clone(), value, span, prefix.as_str())
+    append_path_segment(&mut prefix, leaf.as_ref());
+    merge_entry(current, leaf, value, span, prefix.as_str())
 }
 
-fn merge_entry(map: &mut Map, key: String, incoming: Value, span: Span, path: &str) -> Result<(), Error> {
+fn merge_entry<'de>(
+    map: &mut ParsedMap<'de>,
+    key: Cow<'de, str>,
+    incoming: ParsedValue<'de>,
+    span: Span,
+    path: &str,
+) -> Result<(), Error> {
     let Some(existing) = map.get_mut(&key) else {
         map.insert(key, incoming);
         return Ok(());
     };
 
     match (existing, incoming) {
-        (Value::Map(existing_map), Value::Map(incoming_map)) => {
+        (ParsedValue::Map(existing_map), ParsedValue::Map(incoming_map)) => {
             for (child_key, child_value) in incoming_map {
                 let mut child_path = path.to_owned();
-                append_path_segment(&mut child_path, &child_key);
+                append_path_segment(&mut child_path, child_key.as_ref());
                 merge_entry(existing_map, child_key, child_value, span, child_path.as_str())?;
             }
             Ok(())
         }
-        (Value::Map(_), _) | (_, Value::Map(_)) => Err(Error::merge(
+        (ParsedValue::Map(_), _) | (_, ParsedValue::Map(_)) => Err(Error::merge(
             span,
             format!("type conflict at \"{path}\": cannot merge map with non-map"),
         )),

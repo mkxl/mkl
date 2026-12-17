@@ -22,8 +22,8 @@
     - `mkl/src/parser.rs` implements a column-guided recursive-descent parser for hybrid block/flow syntax and recursive
       dotted-path map merging.
     - `mkl/src/format.rs` renders any `Value` back to canonical `.mkl`.
-    - `mkl/src/de.rs` implements native `serde::Deserializer` for `Value` and `&Value` (`from_str`, `from_slice`,
-      `from_reader`, `from_value`, `from_value_ref`).
+    - `mkl/src/de.rs` implements zero-copy native `serde::Deserializer` (`from_str`, `from_slice`, `from_reader`,
+      `from_value`, `from_value_ref`), borrowing unescaped keys and strings directly as `&'de str` via `ParsedValue<'de>`.
     - `mkl/src/ser.rs` implements native `serde::Serializer` into `Value` (`to_value`, `to_string`, `to_vec`,
       `to_writer`).
   - `mkl-cli/` exposes the `mkl` CLI (`to-json`, `check`, `fmt`) using `mkutils`, `clap`, `camino`, `anyhow`, and

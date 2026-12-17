@@ -2,12 +2,13 @@ use crate::{
     error::{Error, Position, Span},
     value::Number,
 };
+use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum TokenKind {
-    Ident(String),
-    String(String),
-    IndentedString(String),
+pub enum TokenKind<'de> {
+    Ident(Cow<'de, str>),
+    String(Cow<'de, str>),
+    IndentedString(Cow<'de, str>),
     Number(Number),
     Colon,
     Dot,
@@ -22,34 +23,33 @@ pub enum TokenKind {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Token {
-    pub kind: TokenKind,
+pub struct Token<'de> {
+    pub kind: TokenKind<'de>,
     pub span: Span,
 }
 
-impl Token {
-    pub const fn new(kind: TokenKind, span: Span) -> Self {
+impl<'de> Token<'de> {
+    pub const fn new(kind: TokenKind<'de>, span: Span) -> Self {
         Self { kind, span }
     }
 }
 
-pub fn tokenize(input: &str) -> Result<Vec<Token>, Error> {
-    let normalized = input.replace("\r\n", "\n");
-    let mut lexer = Lexer::new(normalized.as_str());
+pub fn tokenize(input: &str) -> Result<Vec<Token<'_>>, Error> {
+    let mut lexer = Lexer::new(input);
 
     lexer.lex_all()
 }
 
-struct Lexer<'a> {
-    src: &'a str,
+struct Lexer<'de> {
+    src: &'de str,
     pos: Position,
     at_line_start: bool,
     flow_depth: usize,
-    tokens: Vec<Token>,
+    tokens: Vec<Token<'de>>,
 }
 
-impl<'a> Lexer<'a> {
-    const fn new(src: &'a str) -> Self {
+impl<'de> Lexer<'de> {
+    const fn new(src: &'de str) -> Self {
         Self {
             src,
             pos: Position::start(),
@@ -59,7 +59,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn remaining(&self) -> &'a str {
+    fn remaining(&self) -> &'de str {
         &self.src[self.pos.offset..]
     }
 
@@ -86,7 +86,7 @@ impl<'a> Lexer<'a> {
         Some(ch)
     }
 
-    fn push_token(&mut self, kind: TokenKind, span: Span) {
+    fn push_token(&mut self, kind: TokenKind<'de>, span: Span) {
         self.tokens.push(Token::new(kind, span));
     }
 
@@ -103,7 +103,7 @@ impl<'a> Lexer<'a> {
 
     fn skip_comment(&mut self) {
         while let Some(ch) = self.peek() {
-            if ch == '\n' {
+            if matches!(ch, '\n' | '\r') {
                 break;
             }
             self.bump();
@@ -134,7 +134,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
-    fn lex_all(&mut self) -> Result<Vec<Token>, Error> {
+    fn lex_all(&mut self) -> Result<Vec<Token<'de>>, Error> {
         while let Some(ch) = self.peek() {
             match ch {
                 ' ' | '\t' => self.skip_horizontal_whitespace()?,
@@ -144,6 +144,21 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     self.emit_newline(Span::new(start, self.pos));
                     self.at_line_start = true;
+                }
+                '\r' => {
+                    let start = self.pos;
+                    if self.peek_nth(1) == Some('\n') {
+                        self.bump();
+                        self.bump();
+                        self.emit_newline(Span::new(start, self.pos));
+                        self.at_line_start = true;
+                    } else {
+                        self.bump();
+                        return Err(Error::lex(
+                            Span::new(start, self.pos),
+                            "unexpected carriage return '\\r' without '\\n'",
+                        ));
+                    }
                 }
                 _ => {
                     self.at_line_start = false;
@@ -197,7 +212,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
-    fn lex_single(&mut self, kind: TokenKind) {
+    fn lex_single(&mut self, kind: TokenKind<'de>) {
         let start = self.pos;
         self.bump();
         self.push_token(kind, Span::new(start, self.pos));
@@ -206,7 +221,7 @@ impl<'a> Lexer<'a> {
     fn lex_dash_or_number(&mut self) -> Result<(), Error> {
         match self.peek_nth(1) {
             Some('0'..='9') => self.lex_number(),
-            None | Some(' ' | '\t' | '\n' | '#') => {
+            None | Some(' ' | '\t' | '\n' | '\r' | '#') => {
                 self.lex_single(TokenKind::Dash);
                 Ok(())
             }
@@ -233,27 +248,34 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        let ident = self.src[start.offset..self.pos.offset].to_owned();
+        let ident = Cow::Borrowed(&self.src[start.offset..self.pos.offset]);
         self.push_token(TokenKind::Ident(ident), Span::new(start, self.pos));
     }
 
     fn lex_string(&mut self) -> Result<(), Error> {
         let start = self.pos;
         self.bump(); // opening '"'
-        let mut out = String::new();
+        let content_start = self.pos.offset;
+        let mut owned: Option<String> = None;
 
         while let Some(ch) = self.peek() {
             match ch {
                 '"' => {
+                    let content_end = self.pos.offset;
                     self.bump();
-                    self.push_token(TokenKind::String(out), Span::new(start, self.pos));
+                    let value = owned.map_or_else(|| Cow::Borrowed(&self.src[content_start..content_end]), Cow::Owned);
+                    self.push_token(TokenKind::String(value), Span::new(start, self.pos));
                     return Ok(());
                 }
                 '\\' => {
+                    let buf = owned.get_or_insert_with(|| self.src[content_start..self.pos.offset].to_owned());
                     let escaped = self.lex_string_escape()?;
-                    out.push(escaped);
+                    buf.push(escaped);
                 }
                 '\n' => {
+                    return Err(Error::lex(Span::new(start, self.pos), "unterminated string literal"));
+                }
+                '\r' if self.peek_nth(1) == Some('\n') => {
                     return Err(Error::lex(Span::new(start, self.pos), "unterminated string literal"));
                 }
                 c if (c as u32) < 0x20 => {
@@ -266,7 +288,9 @@ impl<'a> Lexer<'a> {
                 }
                 c => {
                     self.bump();
-                    out.push(c);
+                    if let Some(buf) = &mut owned {
+                        buf.push(c);
+                    }
                 }
             }
         }
@@ -418,16 +442,19 @@ impl<'a> Lexer<'a> {
         self.bump();
         self.bump();
         let content_start = self.pos.offset;
+        let mut has_escapes = false;
 
         while let Some(ch) = self.peek() {
             if ch == '\'' && self.peek_nth(1) == Some('\'') {
                 match self.peek_nth(2) {
                     Some('\'') => {
+                        has_escapes = true;
                         self.bump();
                         self.bump();
                         self.bump();
                     }
                     Some('\\') => {
+                        has_escapes = true;
                         let esc_start = self.pos;
                         self.bump();
                         self.bump();
@@ -453,7 +480,7 @@ impl<'a> Lexer<'a> {
                         self.bump();
                         self.bump();
                         let raw = &self.src[content_start..content_end];
-                        let decoded = decode_indented_string(raw);
+                        let decoded = decode_indented_string(raw, has_escapes);
                         self.push_token(TokenKind::IndentedString(decoded), Span::new(start, self.pos));
                         return Ok(());
                     }
@@ -659,8 +686,23 @@ const fn is_ident_continue(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
 }
 
-fn decode_indented_string(raw: &str) -> String {
-    let stripped_first = strip_opening_newline(raw);
+fn decode_indented_string(raw: &str, has_escapes: bool) -> Cow<'_, str> {
+    if !has_escapes && !raw.contains('\n') && !raw.contains('\r') {
+        let stripped = if raw.bytes().all(|b| b == b' ') {
+            ""
+        } else {
+            raw.trim_start_matches(' ')
+        };
+        return Cow::Borrowed(stripped);
+    }
+
+    let normalized: Cow<'_, str> = if raw.contains("\r\n") {
+        Cow::Owned(raw.replace("\r\n", "\n"))
+    } else {
+        Cow::Borrowed(raw)
+    };
+
+    let stripped_first = strip_opening_newline(normalized.as_ref());
     let mut lines: Vec<&str> = stripped_first.split('\n').collect();
 
     let min_indent = lines
@@ -683,7 +725,11 @@ fn decode_indented_string(raw: &str) -> String {
     }
 
     let dedented = lines.join("\n");
-    expand_indented_escapes(dedented.as_str())
+    if has_escapes {
+        Cow::Owned(expand_indented_escapes(dedented.as_str()))
+    } else {
+        Cow::Owned(dedented)
+    }
 }
 
 fn strip_opening_newline(raw: &str) -> &str {
