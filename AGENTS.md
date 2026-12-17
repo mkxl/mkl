@@ -26,6 +26,9 @@
       `from_value`, `from_value_ref`), borrowing unescaped keys and strings directly as `&'de str` via `ParsedValue<'de>`.
     - `mkl/src/ser.rs` implements native `serde::Serializer` into `Value` (`to_value`, `to_string`, `to_vec`,
       `to_writer`).
+    - `mkl/src/macros.rs` defines the `mkl::mkl!` declarative macro for constructing `Value` literals with bare,
+      hyphenated, quoted, and dynamic `(expr)` keys, dotted paths with recursive map merging, and implicit top-level
+      maps.
   - `mkl-cli/` exposes the `mkl` CLI (`to-json`, `check`, `fmt`) using `mkutils`, `clap`, `camino`, `anyhow`, and
     `serde_json`.
 
