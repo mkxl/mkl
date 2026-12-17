@@ -27,7 +27,7 @@ mkl fmt --check config.mkl
 ## Library Usage
 
 ```rust
-use mkl::{Value, format_value, from_str, parse_str, to_string};
+use mkl::{Value, format_value, from_str, mkl, parse_str, to_string};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]
@@ -37,6 +37,10 @@ struct Server {
 }
 
 let value: Value = parse_str("host: \"0.0.0.0\"\nport: 8080\n")?;
+let inline: Value = mkl! {
+    server.host: "0.0.0.0",
+    server.port: 8080,
+};
 let server: Server = from_str("host: \"0.0.0.0\"\nport: 8080\n")?;
 let rendered: String = to_string(&server)?;
 let formatted: String = format_value(&value);
