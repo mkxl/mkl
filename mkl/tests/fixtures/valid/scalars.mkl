@@ -1,0 +1,26 @@
+int_zero: 0
+int_neg_zero: -0
+int_pos: 1_000_000
+int_neg: -42
+int_min: -9223372036854775808
+int_u64_max: 18446744073709551615
+hex: 0xff_00
+neg_hex: -0x10
+oct: 0o755
+bin: 0b1010_0101
+float_basic: 3.14
+float_neg: -0.5
+float_exp: 1e-5
+float_underscores: 1_000.25_0e+2
+bool_t: true
+bool_f: false
+nothing: null
+escapes: "line1\nline2\t\"quoted\"\\slash\/"
+unicode_bmp: "\u0041\u03B1"
+unicode_surrogate: "\uD83D\uDE00"
+unicode_braced: "\u{1F600}"
+# Keywords and empty strings are valid keys
+true: "key-named-true"
+false: "key-named-false"
+null: "key-named-null"
+"": "empty-key"

@@ -1,0 +1,18 @@
+{
+  "empty_map": {},
+  "single_line": {
+    "a": 1,
+    "b": "two"
+  },
+  "multi_line": {
+    "first": 1,
+    "second": [
+      {
+        "nested": true
+      },
+      {
+        "nested": false
+      }
+    ]
+  }
+}

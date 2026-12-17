@@ -1,0 +1,24 @@
+{
+  "db": {
+    "host": "localhost",
+    "port": 5432,
+    "name": "app",
+    "pool": {
+      "min": 2,
+      "max": 16
+    }
+  },
+  "inline": {
+    "a": {
+      "x": 1,
+      "y": 2,
+      "z": 3
+    }
+  },
+  "headers": {
+    "Content-Type": {
+      "primary": "application/json",
+      "charset": "utf-8"
+    }
+  }
+}

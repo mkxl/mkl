@@ -1,0 +1,12 @@
+{
+  "basic": "line 1\nline 2\n",
+  "nested": {
+    "script": "if true; then\n  echo \"hi\"\nfi\n"
+  },
+  "blank_lines": "first\n\nthird\n",
+  "no_trailing_nl": "alpha\nbeta",
+  "single_line": "hello world",
+  "empty": "",
+  "escapes": "double-tick: ''\nsingle-tick: '\nbackslash: \\\ntab:\tnewline:\n\n",
+  "ends_with_quote": "it's fine'"
+}

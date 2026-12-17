@@ -1,0 +1,20 @@
+[package]
+name = "mkl"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+readme = "../README.md"
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+indexmap = { version = "2.13.0", features = ["serde"] }
+serde = { version = "1.0.228", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = { version = "1.0.145", features = ["preserve_order"] }
+
+[lints]
+workspace = true

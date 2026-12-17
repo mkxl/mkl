@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["mkl", "mkl-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+description = "A data-only configuration language blending YAML and Nix syntax."
+readme = "README.md"
+repository = "https://github.com/mkxl/mkl.git"
+license = "Apache-2.0"
+keywords = ["config", "configuration", "parser", "yaml", "nix"]
+categories = ["config", "encoding", "parser-implementations"]
+
+[workspace.dependencies]
+mkl = { path = "mkl", version = "0.1.0" }
+
+[workspace.lints.rust]
+warnings = "deny"
+
+[workspace.lints.clippy]
+all = "deny"
+cargo = "deny"
+nursery = "deny"
+pedantic = "deny"
+missing_errors_doc = { level = "allow", priority = 1 }
+module_inception = { level = "allow", priority = 1 }
+multiple_crate_versions = { level = "allow", priority = 1 }
+option_if_let_else = { level = "allow", priority = 1 }
+struct_field_names = { level = "allow", priority = 1 }
+unit_arg = { level = "allow", priority = 1 }

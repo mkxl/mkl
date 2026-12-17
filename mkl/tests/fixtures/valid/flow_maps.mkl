@@ -1,0 +1,10 @@
+empty_map: {}
+single_line: { a: 1, b: "two", }
+multi_line: {
+  # comment inside flow map
+  first: 1
+  second: [
+    { nested: true }
+    { nested: false }
+  ]
+}

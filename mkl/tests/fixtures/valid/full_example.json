@@ -1,0 +1,46 @@
+{
+  "name": "web-stack",
+  "version": "2.4.0",
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080,
+    "tls": {
+      "enable": true,
+      "cert": "./certs/fullchain.pem"
+    }
+  },
+  "services": {
+    "nginx": {
+      "enable": true,
+      "workers": 4,
+      "virtual-hosts": {
+        "example.com": {
+          "root": "/var/www/example",
+          "force-ssl": true
+        }
+      },
+      "config": "worker_connections 1024;\nkeepalive_timeout 65;\n"
+    }
+  },
+  "routes": [
+    {
+      "match": {
+        "path": "/api"
+      },
+      "backend": {
+        "host": "127.0.0.1",
+        "port": 3000
+      },
+      "methods": [
+        "GET",
+        "POST"
+      ]
+    },
+    {
+      "match": {
+        "path": "/static"
+      },
+      "root": "./public"
+    }
+  ]
+}

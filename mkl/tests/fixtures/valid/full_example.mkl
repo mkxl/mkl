@@ -1,0 +1,30 @@
+# Top-level document is an implicit map
+name: "web-stack"
+version: "2.4.0"
+
+# Dotted paths & recursive map merging
+server.host: "0.0.0.0"
+server.port: 8080
+server:
+  tls: { enable: true, cert: "./certs/fullchain.pem" }
+
+# Indented maps + Nix-style multiline strings
+services.nginx:
+  enable: true
+  workers: 4
+  virtual-hosts."example.com":
+    root: "/var/www/example"
+    force-ssl: true
+  config: ''
+    worker_connections 1024;
+    keepalive_timeout 65;
+  ''
+
+# Indented block lists + inline flow lists
+routes:
+  - match.path: "/api"
+    backend.host: "127.0.0.1"
+    backend.port: 3000
+    methods: ["GET", "POST"]
+  - match.path: "/static"
+    root: "./public"
