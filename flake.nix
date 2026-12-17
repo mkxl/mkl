@@ -15,14 +15,14 @@
         pname = "mkl";
         version = "0.1.0";
         # crane's cleanCargoSource strips non-Rust files, which would drop the
-        # .mkl/.json fixtures in mkl/tests/fixtures/ needed by cargo test.
+        # .mkl/.json fixtures in serde-mkl/tests/fixtures/ needed by cargo test.
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
             ./Cargo.toml
             ./Cargo.lock
             ./README.md
-            ./mkl
+            ./serde-mkl
             ./mkl-cli
           ];
         };

@@ -20,7 +20,7 @@
 /// # Examples
 ///
 /// ```
-/// use mkl::{Value, mkl};
+/// use serde_mkl::{Value, mkl};
 ///
 /// let port = 8080;
 /// let domain = "example.com";

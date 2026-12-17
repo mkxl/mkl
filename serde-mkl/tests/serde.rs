@@ -1,8 +1,8 @@
-use mkl::{
+use serde::{Deserialize, Serialize};
+use serde_mkl::{
     ErrorKind, Map, Value, format_str, format_value, from_reader, from_slice, from_str, from_value, from_value_ref,
     parse_str, to_string, to_value, to_vec, to_writer,
 };
-use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::BTreeMap, io::Cursor};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]

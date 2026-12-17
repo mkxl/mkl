@@ -5,7 +5,7 @@ A data-only configuration language (`.mkl`) combining YAML's visual lightness wi
 See [SPEC.md](SPEC.md) for the full language specification.
 
 ## Workspace Crates
-- `mkl` — lightweight library (`serde` + `indexmap` only) with parser, canonical formatter, and native `serde` serializer/deserializer.
+- `serde-mkl` — lightweight library (`serde` + `indexmap` only) with parser, canonical formatter, `mkl!` macro, and native `serde` serializer/deserializer.
 - `mkl-cli` — CLI binary (`mkl`) for converting, checking, and formatting `.mkl` files.
 
 ## CLI Usage
@@ -27,7 +27,7 @@ mkl fmt --check config.mkl
 ## Library Usage
 
 ```rust
-use mkl::{Value, format_value, from_str, mkl, parse_str, to_string};
+use serde_mkl::{Value, format_value, from_str, mkl, parse_str, to_string};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize, Serialize)]

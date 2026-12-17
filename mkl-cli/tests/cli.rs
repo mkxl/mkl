@@ -10,7 +10,7 @@ const fn mkl_bin() -> &'static str {
 fn fixture(kind: &str, name: &str) -> Utf8PathBuf {
     Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join_path("..")
-        .join_path("mkl")
+        .join_path("serde-mkl")
         .join_path("tests")
         .join_path("fixtures")
         .join_path(kind)
@@ -77,5 +77,8 @@ fn cli_fmt_outputs_valid_canonical_mkl() {
     let formatted = String::from_utf8(fmt_out.stdout).unwrap();
     let original = std::fs::read_to_string(&mkl_path).unwrap();
 
-    assert_eq!(mkl::parse_str(&formatted).unwrap(), mkl::parse_str(&original).unwrap());
+    assert_eq!(
+        serde_mkl::parse_str(&formatted).unwrap(),
+        serde_mkl::parse_str(&original).unwrap()
+    );
 }

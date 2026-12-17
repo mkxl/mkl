@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["mkl", "mkl-cli"]
+members = ["serde-mkl", "mkl-cli"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,7 +13,7 @@ keywords = ["config", "configuration", "parser", "yaml", "nix"]
 categories = ["config", "encoding", "parser-implementations"]
 
 [workspace.dependencies]
-mkl = { path = "mkl", version = "0.1.0" }
+serde-mkl = { path = "serde-mkl", version = "0.1.0" }
 
 [workspace.lints.rust]
 warnings = "deny"

@@ -1,5 +1,5 @@
-use mkl::{Number, Value, mkl, parse_str};
 use serde::Serialize;
+use serde_mkl::{Number, Value, mkl, parse_str};
 use std::borrow::Cow;
 
 #[test]
@@ -190,12 +190,12 @@ fn implicit_top_level_maps_starting_with_all_key_kinds() {
 mod no_imports_hygiene {
     #[test]
     fn works_without_importing_value_or_map() {
-        let value = ::mkl::mkl! {
+        let value = ::serde_mkl::mkl! {
             a.b-c: [1, true, null, { "d": "e" }],
         };
         assert_eq!(
             value,
-            ::mkl::parse_str("a.b-c: [1, true, null, { d: \"e\" }]\n").unwrap()
+            ::serde_mkl::parse_str("a.b-c: [1, true, null, { d: \"e\" }]\n").unwrap()
         );
     }
 }
