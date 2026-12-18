@@ -114,17 +114,26 @@ impl<'de> Parser<'de> {
 
         let first = self.peek();
         if first.span.start.col != 1 {
-            return Err(Error::parse(first.span, "top-level entries must start at column 1"));
+            return Err(Error::parse(first.span, "top-level value must start at column 1"));
         }
 
-        let map = self.parse_block_map(1)?;
+        let value = if matches!(first.kind, TokenKind::Dash) {
+            ParsedValue::List(self.parse_block_list(1)?)
+        } else if self.starts_key_path_entry() {
+            ParsedValue::Map(self.parse_block_map(1)?)
+        } else {
+            let value = self.parse_flow_value()?;
+            self.expect_line_end()?;
+            value
+        };
+
         self.skip_newlines();
 
         if !matches!(self.peek().kind, TokenKind::Eof) {
             return Err(Error::parse(self.peek().span, "unexpected token at top level"));
         }
 
-        Ok(ParsedValue::Map(map))
+        Ok(value)
     }
 
     fn parse_block_map(&mut self, expected_col: usize) -> Result<ParsedMap<'de>, Error> {

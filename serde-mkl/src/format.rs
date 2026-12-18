@@ -6,17 +6,25 @@ const INLINE_LIST_MAX_WIDTH: usize = 80;
 
 /// Renders a [`Value`] into canonical `.mkl` format.
 ///
-/// Top-level values should be [`Value::Map`] (valid MKL documents are always maps).
 /// Empty root maps render as an empty string.
 #[must_use]
 pub fn format_value(value: &Value) -> String {
     let mut out = String::new();
 
-    if let Value::Map(map) = value {
-        write_block_map(&mut out, map, 0);
-    } else {
-        write_flow_value(&mut out, value, 0);
-        out.push('\n');
+    match value {
+        Value::Map(map) => write_block_map(&mut out, map, 0),
+        Value::List(items) if !items.is_empty() => {
+            if let Some(inline) = try_format_inline_list(items) {
+                out.push_str(inline.as_str());
+                out.push('\n');
+            } else {
+                write_block_list(&mut out, items, 0);
+            }
+        }
+        other => {
+            write_flow_value(&mut out, other, 0);
+            out.push('\n');
+        }
     }
 
     out

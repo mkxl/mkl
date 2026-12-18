@@ -18,14 +18,8 @@ pub fn to_value<T: Serialize + ?Sized>(value: &T) -> Result<Value, Error> {
 }
 
 /// Serializes a `serde::Serialize` value into canonical `.mkl` text.
-///
-/// The root value must serialize as a map (matching MKL's document root rule).
 pub fn to_string<T: Serialize + ?Sized>(value: &T) -> Result<String, Error> {
     let mkl_value = to_value(value)?;
-
-    if !mkl_value.is_map() {
-        return Err(Error::serde("top-level MKL document must be a map"));
-    }
 
     Ok(format_value(&mkl_value))
 }
