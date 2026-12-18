@@ -36,6 +36,16 @@ pub fn from_reader<R: Read, T: DeserializeOwned>(mut reader: R) -> Result<T, Err
     from_str(input.as_str())
 }
 
+/// Deserializes an owned MKL [`Value`] into any `serde::Deserialize` type.
+pub fn from_value<'de, T: Deserialize<'de>>(value: Value) -> Result<T, Error> {
+    T::deserialize(value)
+}
+
+/// Deserializes a borrowed MKL [`Value`] into any `serde::Deserialize` type (supporting borrowed `&'de str`).
+pub fn from_value_ref<'de, T: Deserialize<'de>>(value: &'de Value) -> Result<T, Error> {
+    T::deserialize(value)
+}
+
 impl<'de> Deserializer<'de> for ParsedValue<'de> {
     type Error = Error;
 

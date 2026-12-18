@@ -13,7 +13,7 @@ use serde::{
 use std::io::Write;
 
 /// Serializes any `serde::Serialize` value into an MKL [`Value`].
-pub fn to_value<T: Serialize + ?Sized>(value: &T) -> Result<Value, Error> {
+pub fn to_value<T: Serialize>(value: T) -> Result<Value, Error> {
     value.serialize(ValueSerializer)
 }
 
