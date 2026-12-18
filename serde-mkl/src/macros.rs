@@ -4,11 +4,15 @@
 /// trailing commas, and arbitrary [`serde::Serialize`] Rust expressions), plus MKL-specific map
 /// features:
 ///
-/// - **Bare keys** (including hyphens and keywords): `{ host: "0.0.0.0", force-ssl: true }`
-/// - **Quoted keys**: `{ "example.com": true }`
-/// - **Dynamic expression keys**: `{ (key_var): 42 }` (any `AsRef<str>`)
-/// - **Dotted key paths & recursive map merging**: `{ server.host: "0.0.0.0", server.port: 8080 }`
-/// - **Implicit top-level map** (matching `.mkl` documents): `mkl! { host: "0.0.0.0", port: 8080 }`
+/// - **Bare keys** (including hyphens and keywords): `{ host: "0.0.0.0", force-ssl: true }`. Bare identifiers in key
+///   position are always literal key names, not Rust variables.
+/// - **Quoted keys**: `{ "example.com": true }`.
+/// - **Dynamic expression keys**: `{ (key_var): 42 }` or `services.(name).port: 8080`. Parenthesize any Rust expression
+///   implementing `AsRef<str>` (`&str`, `String`, `&String`, `Cow<str>`, `format!(...)`, etc.); the expression is
+///   borrowed (never moved) and treated as a single literal key segment (dots inside the string are preserved, not
+///   split).
+/// - **Dotted key paths & recursive map merging**: `{ server.host: "0.0.0.0", server.port: 8080 }`.
+/// - **Implicit top-level map** (matching `.mkl` documents): `mkl! { host: "0.0.0.0", port: 8080 }`.
 ///
 /// # Panics
 ///

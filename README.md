@@ -28,7 +28,7 @@ mkl fmt --check config.mkl
 
 ```rust
 use serde::{Deserialize, Serialize};
-use serde_mkl::{Value, from_str, mkl, to_string};
+use serde_mkl::{Value, from_str, from_value, mkl, to_string, to_value};
 use std::str::FromStr;
 
 #[derive(Deserialize, Serialize)]
@@ -38,11 +38,20 @@ struct Server {
 }
 
 let value = Value::from_str("host: \"0.0.0.0\"\nport: 8080\n")?;
+let server: Server = from_str("host: \"0.0.0.0\"\nport: 8080\n")?;
+let as_value: Value = to_value(&server)?;
+let round_tripped: Server = from_value(as_value)?;
+let rendered: String = to_string(&round_tripped)?;
+let formatted: String = value.to_string();
+
+// Construct values with `mkl!` (bare keys are literal; wrap dynamic keys in `(expr)`):
+let domain = "example.com";
+let port = 8080;
 let inline = mkl! {
     server.host: "0.0.0.0",
-    server.port: 8080,
+    server.port: port,
+    services.nginx.virtual-hosts.(domain).force-ssl: true,
 };
-let server: Server = from_str("host: \"0.0.0.0\"\nport: 8080\n")?;
-let rendered: String = to_string(&server)?;
-let formatted: String = value.to_string();
 ```
+
+In `mkl!`, bare identifiers in key position are literal MKL keys (including hyphenated keys like `force-ssl`), while parenthesized key segments like `(domain)` evaluate any `AsRef<str>` Rust expression by reference and treat the result as a single key segment (preserving dots).
