@@ -3,7 +3,7 @@ resolver = "3"
 members = ["serde-mkl", "mkl-cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A data-only configuration language blending YAML and Nix syntax."
 readme = "README.md"
@@ -13,7 +13,7 @@ keywords = ["config", "configuration", "parser", "yaml", "nix"]
 categories = ["config", "encoding", "parser-implementations"]
 
 [workspace.dependencies]
-serde-mkl = { path = "serde-mkl", version = "0.1.0" }
+serde-mkl = { path = "serde-mkl", version = "0.1.1" }
 
 [workspace.lints.rust]
 warnings = "deny"

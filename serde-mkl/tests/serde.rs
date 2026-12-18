@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
-use serde_mkl::{
-    ErrorKind, Map, Value, format_str, format_value, from_reader, from_slice, from_str, from_value, from_value_ref,
-    parse_str, to_string, to_value, to_vec, to_writer,
-};
-use std::{borrow::Cow, collections::BTreeMap, io::Cursor};
+use serde_mkl::{ErrorKind, Map, Value, from_reader, from_slice, from_str, to_string, to_vec, to_writer};
+use std::{borrow::Cow, collections::BTreeMap, io::Cursor, str::FromStr};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 struct AppConfig {
@@ -86,8 +83,8 @@ fn round_trip_full_serde_struct_via_string_bytes_reader_writer_and_value() {
     to_writer(&mut written, &config).unwrap();
     assert_eq!(from_reader::<_, AppConfig>(Cursor::new(written)).unwrap(), config);
 
-    let value = to_value(&config).unwrap();
-    assert_eq!(from_value::<AppConfig>(value).unwrap(), config);
+    let value = Value::try_from(&config).unwrap();
+    assert_eq!(value.try_into::<AppConfig>().unwrap(), config);
 }
 
 #[test]
@@ -122,8 +119,8 @@ fn flatten_and_borrowed_from_value_ref() {
     assert_eq!(parsed.attrs.get("env").map(String::as_str), Some("prod"));
     assert_eq!(parsed.attrs.get("region").map(String::as_str), Some("us-east"));
 
-    let value = parse_str("name: \"svc\"\nhost: \"0.0.0.0\"\n").unwrap();
-    let borrowed: BorrowedConfig<'_> = from_value_ref(&value).unwrap();
+    let value = Value::from_str("name: \"svc\"\nhost: \"0.0.0.0\"\n").unwrap();
+    let borrowed: BorrowedConfig<'_> = value.try_into_ref().unwrap();
     assert_eq!(
         borrowed,
         BorrowedConfig {
@@ -190,17 +187,17 @@ fn crlf_line_endings_parse_identically_to_lf() {
     let lf = "a.b: 1\na:\n  c: ''\n    hello\n    world\n  ''\n";
     let crlf = lf.replace('\n', "\r\n");
 
-    assert_eq!(parse_str(lf).unwrap(), parse_str(&crlf).unwrap());
+    assert_eq!(Value::from_str(lf).unwrap(), Value::from_str(&crlf).unwrap());
 }
 
 #[test]
 fn error_kinds_and_source_rendering() {
-    let lex_err = parse_str("a:\n\tb: 1\n").unwrap_err();
+    let lex_err = Value::from_str("a:\n\tb: 1\n").unwrap_err();
     assert_eq!(lex_err.kind(), ErrorKind::Lex);
     assert_eq!(lex_err.span().unwrap().start.line, 2);
     assert_eq!(lex_err.span().unwrap().start.col, 1);
 
-    let merge_err = parse_str("a.b: 1\na.b: 2\n").unwrap_err();
+    let merge_err = Value::from_str("a.b: 1\na.b: 2\n").unwrap_err();
     assert_eq!(merge_err.kind(), ErrorKind::Merge);
     assert!(merge_err.message().contains("a.b"));
 
@@ -226,13 +223,13 @@ fn formatter_preserves_tricky_multiline_strings_and_collapses_maps() {
         map.insert("text".to_owned(), Value::String(raw.to_owned()));
         let doc = Value::Map(map);
 
-        let formatted = format_value(&doc);
-        let reparsed = parse_str(&formatted).unwrap();
+        let formatted = doc.to_string();
+        let reparsed = Value::from_str(&formatted).unwrap();
 
         assert_eq!(reparsed, doc, "round-trip failed for {raw:?}\nformatted:\n{formatted}");
     }
 
     let input = "services:\n  nginx:\n    enable: true\n    workers: 4\n";
     let expected = "services.nginx:\n  enable: true\n  workers: 4\n";
-    assert_eq!(format_str(input).unwrap(), expected);
+    assert_eq!(Value::from_str(input).unwrap().to_string(), expected);
 }
