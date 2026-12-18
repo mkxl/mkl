@@ -149,8 +149,6 @@ contexts:
     - include: comments
     - match: '(?=[,\}])'
       pop: true
-    - match: '{{key_path_ahead}}'
-      pop: true
     - include: flow-value
     - match: '-(?=[ \t]|$)'
       scope: invalid.illegal.block-list-in-flow.mkl

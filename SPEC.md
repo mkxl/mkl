@@ -119,7 +119,7 @@ routes:
   - A key followed by nothing (`key:`) is a syntax error—write `key: {}` or `key: null` explicitly.
 - **Flow map `{ ... }`:**
   - Entries are `key_path ":" flow_value`.
-  - Separated by `,` and/or `NEWLINE` (same-line entries require `,`; trailing `,` allowed).
+  - Separated by `,` (trailing `,` allowed; newlines and indentation are ignored).
 
 ### Lists
 - **Block list:** Strictly indented under its parent key (or outer `-`):
@@ -138,7 +138,7 @@ routes:
   4. `NEWLINE` + indented value (`block_map`, `block_list`, or `flow_value`).
 - **Flow list `[ ... ]`:**
   - Elements are `flow_value`.
-  - Separated by `,` and/or `NEWLINE` (same-line elements require `,`; trailing `,` allowed).
+  - Separated by `,` (trailing `,` allowed; newlines and indentation are ignored).
 
 ---
 
@@ -180,12 +180,10 @@ list_item    = "-" ( flow_value
 
 flow_value   = scalar | flow_map | flow_list ;
 
-flow_map     = "{" [ sep ] [ flow_entry { sep flow_entry } [ sep ] ] "}" ;
+flow_map     = "{" [ flow_entry { "," flow_entry } [ "," ] ] "}" ;
 flow_entry   = key_path ":" flow_value ;
 
-flow_list    = "[" [ sep ] [ flow_value { sep flow_value } [ sep ] ] "]" ;
-
-sep          = ( "," [ NEWLINE ] ) | NEWLINE ;
+flow_list    = "[" [ flow_value { "," flow_value } [ "," ] ] "]" ;
 
 key_path     = key { "." key } ;
 key          = IDENT | STRING ;

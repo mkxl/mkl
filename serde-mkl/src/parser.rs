@@ -419,6 +419,7 @@ impl<'de> Parser<'de> {
             let value = self.parse_flow_value()?;
 
             insert_path(&mut map, path, value, path_span)?;
+            self.skip_newlines();
 
             match self.peek().kind {
                 TokenKind::RBrace => {
@@ -429,17 +430,11 @@ impl<'de> Parser<'de> {
                     self.bump();
                     self.skip_newlines();
                 }
-                TokenKind::Newline => {
-                    self.skip_newlines();
-                }
                 TokenKind::Eof => {
                     return Err(Error::parse(open_span, "unterminated '{' map"));
                 }
                 _ => {
-                    return Err(Error::parse(
-                        self.peek().span,
-                        "expected ',' or newline between map entries",
-                    ));
+                    return Err(Error::parse(self.peek().span, "expected ',' or '}' after map entry"));
                 }
             }
         }
@@ -467,6 +462,7 @@ impl<'de> Parser<'de> {
 
             let value = self.parse_flow_value()?;
             items.push(value);
+            self.skip_newlines();
 
             match self.peek().kind {
                 TokenKind::RBracket => {
@@ -477,17 +473,11 @@ impl<'de> Parser<'de> {
                     self.bump();
                     self.skip_newlines();
                 }
-                TokenKind::Newline => {
-                    self.skip_newlines();
-                }
                 TokenKind::Eof => {
                     return Err(Error::parse(open_span, "unterminated '[' list"));
                 }
                 _ => {
-                    return Err(Error::parse(
-                        self.peek().span,
-                        "expected ',' or newline between list elements",
-                    ));
+                    return Err(Error::parse(self.peek().span, "expected ',' or ']' after list element"));
                 }
             }
         }
