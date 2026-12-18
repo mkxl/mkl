@@ -34,6 +34,7 @@
       top-level maps.
   - `mkl-cli/` exposes the `mkl` CLI (`to-json`, `check`, `fmt`) using `mkutils`, `clap`, `camino`, `anyhow`, and
     `serde_json`.
+  - `editors/sublime/MKL.sublime-syntax` provides Sublime Text / `bat` / `syntect` syntax highlighting for `.mkl`.
 
 ## Style Guide
 - In `mkl-cli`, follow the `mkutils::Utils` extension style (`.ok()`, `.err()`, `.some()`, `.push_to(...)`,

@@ -1,0 +1,168 @@
+%YAML 1.2
+---
+# Sublime Text syntax definition for MKL (v0.1)
+# https://github.com/mkxl/mkl
+name: MKL
+file_extensions:
+  - mkl
+scope: source.mkl
+
+variables:
+  bare_key: '[A-Za-z_][A-Za-z0-9_-]*'
+  quoted_key: '"(?:\\.|[^"\\\r\n])*"'
+  key_segment: '(?:{{bare_key}}|{{quoted_key}})'
+  key_path_ahead: '(?={{key_segment}}(?:\.{{key_segment}})*[ \t]*:)'
+
+contexts:
+  main:
+    - include: comments
+    - match: '^\t+'
+      scope: invalid.illegal.tab-indent.mkl
+    - match: '-(?=[ \t]|$)'
+      scope: punctuation.definition.block.sequence.item.mkl
+    - match: '{{key_path_ahead}}'
+      push: block-key-path
+    - include: flow-value
+
+  comments:
+    - match: '(#).*$'
+      scope: comment.line.number-sign.mkl
+      captures:
+        1: punctuation.definition.comment.mkl
+
+  block-key-path:
+    - meta_scope: meta.mapping.key.mkl
+    - match: '{{bare_key}}'
+      scope: entity.name.tag.mkl
+    - match: '"'
+      scope: punctuation.definition.string.begin.mkl
+      push: quoted-key-string
+    - match: '\.'
+      scope: punctuation.accessor.mkl
+    - match: ':'
+      scope: punctuation.separator.key-value.mkl
+      pop: true
+    - match: '(?=\S)'
+      pop: true
+
+  quoted-key-string:
+    - meta_scope: string.quoted.double.mkl entity.name.tag.mkl
+    - include: string-escapes
+    - match: '"'
+      scope: punctuation.definition.string.end.mkl
+      pop: true
+    - match: '(?=$)'
+      scope: invalid.illegal.unclosed-string.mkl
+      pop: true
+
+  flow-value:
+    - include: comments
+    - match: '\btrue\b'
+      scope: constant.language.boolean.true.mkl
+    - match: '\bfalse\b'
+      scope: constant.language.boolean.false.mkl
+    - match: '\bnull\b'
+      scope: constant.language.null.mkl
+    - include: numbers
+    - match: "''"
+      scope: punctuation.definition.string.begin.mkl
+      push: indented-string
+    - match: '"'
+      scope: punctuation.definition.string.begin.mkl
+      push: double-quoted-string
+    - match: '\{'
+      scope: punctuation.section.mapping.begin.mkl
+      push: flow-map
+    - match: '\['
+      scope: punctuation.section.sequence.begin.mkl
+      push: flow-list
+
+  numbers:
+    - match: '(?<![A-Za-z0-9_])-?0x[0-9a-fA-F](?:_?[0-9a-fA-F])*(?![A-Za-z0-9_])'
+      scope: constant.numeric.integer.hexadecimal.mkl
+    - match: '(?<![A-Za-z0-9_])-?0o[0-7](?:_?[0-7])*(?![A-Za-z0-9_])'
+      scope: constant.numeric.integer.octal.mkl
+    - match: '(?<![A-Za-z0-9_])-?0b[01](?:_?[01])*(?![A-Za-z0-9_])'
+      scope: constant.numeric.integer.binary.mkl
+    - match: '(?<![A-Za-z0-9_])-?(?:0|[1-9](?:_?[0-9])*)(?:\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[eE][+-]?[0-9](?:_?[0-9])*)(?![A-Za-z0-9_])'
+      scope: constant.numeric.float.mkl
+    - match: '(?<![A-Za-z0-9_])-?(?:0|[1-9](?:_?[0-9])*)(?![A-Za-z0-9_])'
+      scope: constant.numeric.integer.decimal.mkl
+
+  double-quoted-string:
+    - meta_scope: string.quoted.double.mkl
+    - include: string-escapes
+    - match: '"'
+      scope: punctuation.definition.string.end.mkl
+      pop: true
+    - match: '(?=$)'
+      scope: invalid.illegal.unclosed-string.mkl
+      pop: true
+
+  string-escapes:
+    - match: '\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]{1,6}\})'
+      scope: constant.character.escape.mkl
+    - match: '\\.'
+      scope: invalid.illegal.escape.mkl
+
+  indented-string:
+    - meta_scope: string.quoted.other.indented.mkl
+    - match: "'''"
+      scope: constant.character.escape.mkl
+    - match: "''\\\\['\\\\nrt]"
+      scope: constant.character.escape.mkl
+    - match: "''\\\\."
+      scope: invalid.illegal.escape.mkl
+    - match: "''"
+      scope: punctuation.definition.string.end.mkl
+      pop: true
+
+  flow-map:
+    - meta_scope: meta.mapping.flow.mkl
+    - include: comments
+    - match: '\}'
+      scope: punctuation.section.mapping.end.mkl
+      pop: true
+    - match: ','
+      scope: punctuation.separator.sequence.mkl
+    - match: '{{key_path_ahead}}'
+      push: flow-map-key-path
+    - match: '-(?=[ \t]|$)'
+      scope: invalid.illegal.block-list-in-flow.mkl
+
+  flow-map-key-path:
+    - meta_scope: meta.mapping.key.mkl
+    - match: '{{bare_key}}'
+      scope: entity.name.tag.mkl
+    - match: '"'
+      scope: punctuation.definition.string.begin.mkl
+      push: quoted-key-string
+    - match: '\.'
+      scope: punctuation.accessor.mkl
+    - match: ':'
+      scope: punctuation.separator.key-value.mkl
+      set: flow-map-value
+    - match: '(?=\S)'
+      pop: true
+
+  flow-map-value:
+    - include: comments
+    - match: '(?=[,\}])'
+      pop: true
+    - match: '{{key_path_ahead}}'
+      pop: true
+    - include: flow-value
+    - match: '-(?=[ \t]|$)'
+      scope: invalid.illegal.block-list-in-flow.mkl
+
+  flow-list:
+    - meta_scope: meta.sequence.flow.mkl
+    - include: comments
+    - match: '\]'
+      scope: punctuation.section.sequence.end.mkl
+      pop: true
+    - match: ','
+      scope: punctuation.separator.sequence.mkl
+    - include: flow-value
+    - match: '-(?=[ \t]|$)'
+      scope: invalid.illegal.block-list-in-flow.mkl
