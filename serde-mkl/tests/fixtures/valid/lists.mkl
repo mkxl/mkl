@@ -1,9 +1,9 @@
 empty_list: []
 inline_list: [1, 2, 3,]
 multiline_flow_list: [
-  "a"
-  "b"
-  "c"
+  "a",
+  "b",
+  "c",
 ]
 block_scalars:
   - "prod"
