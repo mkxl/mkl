@@ -1,0 +1,14 @@
+[
+  {
+    "match": {
+      "path": "/api"
+    },
+    "methods": ["GET", "POST"]
+  },
+  {
+    "match": {
+      "path": "/health"
+    },
+    "auth": null
+  }
+]

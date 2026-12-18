@@ -112,7 +112,9 @@ routes:
 ## 4. Collections & Indentation Rules
 
 ### Maps
-- **Document root** is an implicit `block_map` at column `0`. An empty (or comment-only) file parses as `{}`.
+- **Document root** may be any MKL value starting at column `0`: an implicit `block_map` (`key: value` entries), a
+  `block_list` (`-` items), or a single `flow_value` (scalar, `{ ... }`, or `[ ... ]`). An empty (or comment-only) file
+  parses as `{}`.
 - **Block map:** One `key_path ":" value` entry per line at the same indentation column.
   - A key followed by nothing (`key:`) is a syntax error—write `key: {}` or `key: null` explicitly.
 - **Flow map `{ ... }`:**
@@ -162,7 +164,7 @@ Merging applies uniformly in both block maps and flow maps (e.g. `{ a.x: 1, a.y:
 ## 6. Grammar (EBNF)
 
 ```ebnf
-document     = [ block_map ] EOF ;
+document     = [ block_map | block_list | flow_value ] EOF ;
 
 block_map    = block_entry { NEWLINE block_entry } [ NEWLINE ] ;
 block_entry  = key_path ":" block_value ;

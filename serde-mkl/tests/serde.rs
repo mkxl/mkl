@@ -172,9 +172,61 @@ fn zero_copy_borrowed_deserialization_from_str_and_slice() {
 }
 
 #[test]
-fn to_string_rejects_non_map_root_and_non_finite_floats() {
-    let scalar_err = to_string(&42_i32).unwrap_err();
-    assert_eq!(scalar_err.kind(), ErrorKind::Serde);
+fn top_level_non_map_values_round_trip() {
+    #[derive(Debug, Deserialize, Serialize, PartialEq)]
+    struct Item {
+        name: String,
+    }
+
+    assert_eq!(to_string(&42_i32).unwrap(), "42\n");
+    assert_eq!(from_str::<i32>("42\n").unwrap(), 42);
+    assert_eq!(from_str::<i64>("-7\n").unwrap(), -7);
+    assert!(from_str::<bool>("true\n").unwrap());
+    assert!(!from_str::<bool>("false\n").unwrap());
+    assert_eq!(from_str::<Option<i32>>("null\n").unwrap(), None);
+    assert_eq!(from_str::<&str>("\"hello\"\n").unwrap(), "hello");
+    assert_eq!(to_string(&"hello").unwrap(), "\"hello\"\n");
+    assert_eq!(to_string(&vec![1, 2, 3]).unwrap(), "[1, 2, 3]\n");
+    assert_eq!(from_str::<Vec<i32>>("[1, 2, 3]\n").unwrap(), vec![1, 2, 3]);
+    assert_eq!(from_str::<Vec<i32>>("- 1\n- 2\n- 3\n").unwrap(), vec![1, 2, 3]);
+
+    // Top-level flow map
+    let flow_map: BTreeMap<&str, i32> = from_str("{ a: 1, b: 2 }\n").unwrap();
+    assert_eq!(flow_map["a"], 1);
+    assert_eq!(flow_map["b"], 2);
+
+    // Top-level list of structs renders as canonical block list and round-trips
+    let items = vec![
+        Item {
+            name: "alpha".to_owned(),
+        },
+        Item {
+            name: "beta".to_owned(),
+        },
+    ];
+    let rendered = to_string(&items).unwrap();
+    assert_eq!(rendered, "- name: \"alpha\"\n- name: \"beta\"\n");
+    assert_eq!(from_str::<Vec<Item>>(&rendered).unwrap(), items);
+
+    // Top-level multiline string round-trips
+    let multiline = "line1\nline2\n";
+    let rendered_str = to_string(&multiline).unwrap();
+    assert_eq!(from_str::<String>(&rendered_str).unwrap(), multiline);
+
+    // Trailing tokens or leading indentation at top level remain parse errors
+    assert_eq!(Value::from_str("1 2\n").unwrap_err().kind(), ErrorKind::Parse);
+    assert_eq!(Value::from_str("1\n2\n").unwrap_err().kind(), ErrorKind::Parse);
+    assert_eq!(
+        Value::from_str("{ a: 1 }\nb: 2\n").unwrap_err().kind(),
+        ErrorKind::Parse
+    );
+    assert_eq!(Value::from_str("  42\n").unwrap_err().kind(), ErrorKind::Parse);
+}
+
+#[test]
+fn to_string_rejects_non_finite_floats() {
+    let nan_scalar = to_string(&f64::NAN).unwrap_err();
+    assert_eq!(nan_scalar.kind(), ErrorKind::Serde);
 
     let mut map = BTreeMap::new();
     map.insert("bad", f64::NAN);
