@@ -1,4 +1,4 @@
-use crate::{error::Error, format::format_value, parser::parse_str, ser::to_value};
+use crate::{error::Error, format::format_value, parser::parse_str};
 use indexmap::IndexMap;
 use serde::{
     Deserialize, Deserializer, Serialize, Serializer,
@@ -213,22 +213,6 @@ impl Value {
     #[must_use]
     pub fn empty_map() -> Self {
         Self::Map(Map::new())
-    }
-
-    /// Converts any serializable Rust value into an MKL [`Value`].
-    pub fn try_from<T: Serialize>(value: T) -> Result<Self, Error> {
-        to_value(&value)
-    }
-
-    /// Deserializes this MKL [`Value`] into any `serde::Deserialize` type.
-    pub fn try_into<'de, T: Deserialize<'de>>(self) -> Result<T, Error> {
-        T::deserialize(self)
-    }
-
-    /// Deserializes a borrowed reference to this MKL [`Value`] into any `serde::Deserialize` type
-    /// (supporting zero-copy `&'de str` borrowing).
-    pub fn try_into_ref<'de, T: Deserialize<'de>>(&'de self) -> Result<T, Error> {
-        T::deserialize(self)
     }
 
     /// Replaces `self` with [`Value::Null`] and returns the previous value.

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
-use serde_mkl::{Index, Number, Value, from_reader, from_slice, mkl, to_vec, to_writer};
+use serde_mkl::{
+    Index, Number, Value, from_reader, from_slice, from_value, from_value_ref, mkl, to_value, to_vec, to_writer,
+};
 use std::{io::Cursor, str::FromStr};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
@@ -15,27 +17,23 @@ struct BorrowedServer<'a> {
 }
 
 fn take_at<T: serde::de::DeserializeOwned>(value: &mut Value, index: impl Index) -> T {
-    value
-        .get_mut(index)
-        .map_or(Value::Null, Value::take)
-        .try_into()
-        .unwrap()
+    from_value(value.get_mut(index).map_or(Value::Null, Value::take)).unwrap()
 }
 
 #[test]
-fn value_associated_serde_and_io_methods() {
+fn top_level_serde_and_value_io_methods() {
     let server = Server {
         host: "127.0.0.1".to_owned(),
         port: 8080,
     };
 
-    // Value::try_from accepts both references and owned values (matching toml::Value::try_from)
-    let from_ref = Value::try_from(&server).unwrap();
-    let from_owned = Value::try_from(server).unwrap();
+    // to_value accepts both references and owned values (matching serde_json::to_value)
+    let from_ref = to_value(&server).unwrap();
+    let from_owned = to_value(server).unwrap();
     assert_eq!(from_ref, from_owned);
 
-    // Value::try_into_ref borrows strings zero-copy
-    let borrowed: BorrowedServer<'_> = from_ref.try_into_ref().unwrap();
+    // from_value_ref borrows strings zero-copy
+    let borrowed: BorrowedServer<'_> = from_value_ref(&from_ref).unwrap();
     assert_eq!(
         borrowed,
         BorrowedServer {
@@ -57,8 +55,8 @@ fn value_associated_serde_and_io_methods() {
     to_writer(&mut buf, &from_ref).unwrap();
     assert_eq!(from_reader::<_, Value>(Cursor::new(buf)).unwrap(), from_ref);
 
-    // Value::try_into consumes Value into typed struct
-    let round_tripped: Server = from_owned.try_into().unwrap();
+    // from_value consumes Value into typed struct
+    let round_tripped: Server = from_value(from_owned).unwrap();
     assert_eq!(
         round_tripped,
         Server {

@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
-use serde_mkl::{ErrorKind, Map, Value, from_reader, from_slice, from_str, to_string, to_vec, to_writer};
+use serde_mkl::{
+    ErrorKind, Map, Value, from_reader, from_slice, from_str, from_value, from_value_ref, to_string, to_value, to_vec,
+    to_writer,
+};
 use std::{borrow::Cow, collections::BTreeMap, io::Cursor, str::FromStr};
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
@@ -83,8 +86,8 @@ fn round_trip_full_serde_struct_via_string_bytes_reader_writer_and_value() {
     to_writer(&mut written, &config).unwrap();
     assert_eq!(from_reader::<_, AppConfig>(Cursor::new(written)).unwrap(), config);
 
-    let value = Value::try_from(&config).unwrap();
-    assert_eq!(value.try_into::<AppConfig>().unwrap(), config);
+    let value = to_value(&config).unwrap();
+    assert_eq!(from_value::<AppConfig>(value).unwrap(), config);
 }
 
 #[test]
@@ -120,7 +123,7 @@ fn flatten_and_borrowed_from_value_ref() {
     assert_eq!(parsed.attrs.get("region").map(String::as_str), Some("us-east"));
 
     let value = Value::from_str("name: \"svc\"\nhost: \"0.0.0.0\"\n").unwrap();
-    let borrowed: BorrowedConfig<'_> = value.try_into_ref().unwrap();
+    let borrowed: BorrowedConfig<'_> = from_value_ref(&value).unwrap();
     assert_eq!(
         borrowed,
         BorrowedConfig {

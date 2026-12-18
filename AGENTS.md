@@ -16,8 +16,7 @@
     - `serde-mkl/src/error.rs` defines `Position`, `Span`, `ErrorKind`, and `Error` (implementing `serde::de::Error` and
       `serde::ser::Error`) with source-snippet formatting.
     - `serde-mkl/src/value.rs` defines the JSON-parity data model (`Value`, `Number`, `Map`, `Index`) backed by
-      `IndexMap`, including `Value::try_from`, `Value::try_into`, `Value::try_into_ref`, `FromStr`, `Display`, `get`/
-      `get_mut`, and indexing.
+      `IndexMap`, including `FromStr`, `Display`, `Default`/`take`, `get`/`get_mut`, and indexing.
     - `serde-mkl/src/lexer.rs` tokenizes UTF-8 MKL source into flat tokens carrying exact `Span` (1-based line/column),
       handling `#` line comments, strict block-mode tab rejection, single-line `"..."` escapes, Nix-style `''...''`
       dedented multiline strings, and finite numeric literals.
@@ -26,10 +25,10 @@
     - `serde-mkl/src/format.rs` renders any `Value` back to canonical `.mkl` (backing `Display for Value` and
       `to_string`).
     - `serde-mkl/src/de.rs` implements zero-copy native `serde::Deserializer` (`from_str`, `from_slice`, `from_reader`,
-      plus `Value::try_into`/`try_into_ref`), borrowing unescaped keys and strings directly as `&'de str` via
+      `from_value`, `from_value_ref`), borrowing unescaped keys and strings directly as `&'de str` via
       `ParsedValue<'de>`.
-    - `serde-mkl/src/ser.rs` implements native `serde::Serializer` into `Value` (`to_string`, `to_vec`, `to_writer`,
-      plus `Value::try_from`).
+    - `serde-mkl/src/ser.rs` implements native `serde::Serializer` into `Value` (`to_value`, `to_string`, `to_vec`,
+      `to_writer`).
     - `serde-mkl/src/macros.rs` defines the `serde_mkl::mkl!` declarative macro for constructing `Value` literals with
       bare, hyphenated, quoted, and dynamic `(expr)` keys, dotted paths with recursive map merging, and implicit
       top-level maps.
