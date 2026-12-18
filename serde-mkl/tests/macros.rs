@@ -1,6 +1,6 @@
 use serde::Serialize;
-use serde_mkl::{Number, Value, mkl, parse_str};
-use std::borrow::Cow;
+use serde_mkl::{Number, Value, mkl};
+use std::{borrow::Cow, str::FromStr};
 
 #[test]
 fn primitives_and_expressions() {
@@ -91,7 +91,7 @@ fn lists_with_nested_values_and_expressions() {
         { a: "b", c.d: 3 },
     ]);
 
-    let expected = parse_str(
+    let expected = Value::from_str(
         r#"
 items: [
   null,
@@ -195,7 +195,9 @@ mod no_imports_hygiene {
         };
         assert_eq!(
             value,
-            ::serde_mkl::parse_str("a.b-c: [1, true, null, { d: \"e\" }]\n").unwrap()
+            "a.b-c: [1, true, null, { d: \"e\" }]\n"
+                .parse::<::serde_mkl::Value>()
+                .unwrap()
         );
     }
 }
@@ -236,7 +238,7 @@ fn dotted_paths_and_recursive_map_merging_match_parser() {
         ],
     };
 
-    let parsed = parse_str(
+    let parsed = Value::from_str(
         r#"
 name: "web-stack"
 version: "2.4.0"

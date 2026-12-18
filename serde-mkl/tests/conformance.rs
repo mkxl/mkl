@@ -1,5 +1,6 @@
 use serde_json::Value as JsonValue;
-use std::{fs, path::PathBuf};
+use serde_mkl::Value;
+use std::{fs, path::PathBuf, str::FromStr};
 
 fn fixtures_dir(subdir: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -30,7 +31,7 @@ fn valid_conformance_fixtures_parse_and_round_trip() {
         let expected_json_str = fs::read_to_string(&json_path).unwrap();
         let expected_json: JsonValue = serde_json::from_str(&expected_json_str).unwrap();
 
-        let parsed = serde_mkl::parse_str(&source).unwrap_or_else(|err| {
+        let parsed = Value::from_str(&source).unwrap_or_else(|err| {
             panic!(
                 "failed to parse valid fixture {}:\n{}",
                 mkl_path.display(),
@@ -42,8 +43,8 @@ fn valid_conformance_fixtures_parse_and_round_trip() {
         assert_eq!(actual_json, expected_json, "JSON mismatch for {}", mkl_path.display());
 
         // Formatter round-trip check: parse(format(v)) == v
-        let formatted = serde_mkl::format_value(&parsed);
-        let reparsed = serde_mkl::parse_str(&formatted).unwrap_or_else(|err| {
+        let formatted = parsed.to_string();
+        let reparsed = Value::from_str(&formatted).unwrap_or_else(|err| {
             panic!(
                 "formatted output failed to reparse for {}:\n{}\n--- formatted ---\n{formatted}",
                 mkl_path.display(),
@@ -59,7 +60,7 @@ fn valid_conformance_fixtures_parse_and_round_trip() {
 
         // Idempotence check: format(parse(format(v))) == format(v)
         assert_eq!(
-            serde_mkl::format_value(&reparsed),
+            reparsed.to_string(),
             formatted,
             "formatter is not idempotent for {}",
             mkl_path.display()
@@ -85,7 +86,7 @@ fn invalid_conformance_fixtures_fail_to_parse() {
 
     for mkl_path in entries {
         let source = fs::read_to_string(&mkl_path).unwrap();
-        let result = serde_mkl::parse_str(&source);
+        let result = Value::from_str(&source);
 
         assert!(
             result.is_err(),

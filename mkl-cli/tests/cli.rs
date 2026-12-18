@@ -78,7 +78,7 @@ fn cli_fmt_outputs_valid_canonical_mkl() {
     let original = std::fs::read_to_string(&mkl_path).unwrap();
 
     assert_eq!(
-        serde_mkl::parse_str(&formatted).unwrap(),
-        serde_mkl::parse_str(&original).unwrap()
+        formatted.parse::<serde_mkl::Value>().unwrap(),
+        original.parse::<serde_mkl::Value>().unwrap()
     );
 }
